@@ -45,7 +45,7 @@ code-paths:
 - `cs-req` 拥有用户语需求文档及其可选伴生技术实现文档；二者是独立于项目记忆的导出物，需求正文面向非技术读者，技术文档服务对应需求的实现交接。意图未定时先由 `cs-goal` 收敛，通用指南、API 参考与长期读者流程材料仍由 `cs-docs` 拥有。技术分支、事实探索与澄清规则由 `skills/cs-req/SKILL.md` 定义，技术成文、生命周期与交接门禁仅由其 `references/technical-doc.md` 定义；按需求实施时的文档维护范围与变更判断由 `cs-req/references/development-sync.md` 唯一定义，`cs-req` 与 `cs-feat` 共用。设计稿与参考包的分维度取材由 `cs-req/references/source-matrix.md` 唯一定义，`cs-req` 与 `cs-feat` 按需共用。
 - `cs-checkpoint` 在 `.tmp/checkpoints/` 为多个大型任务维护命名的当前快照；只有一个时自动选择，完成即删，不进入项目记忆或默认工作集。
 - `grilling` 唯一定义设计树、轮次和前沿；调用它的技能只维护自身状态，不复制访谈算法。
-- `cs-issue` 默认走轻量修复；故障风险或记录价值需要更强证据时，才披露诊断循环。`cs-code-review` 分开判断项目标准与需求符合度；`cs-feat` 只在低成本稳定测试面存在时使用红绿垂直切片。
+- `cs-issue` 默认走轻量修复；故障风险或记录价值需要更强证据时，才披露诊断循环。`cs-code-review` 分开判断项目标准与需求符合度。实现、修复、重构和审查共用[测试价值](../../../skills/cs-code-review/references/test-value.md)作为验证选择与持久测试增删的唯一规则；验证证据不自动成为长期测试资产。
 - `cs-refactor` 拥有保持契约的重构与代码精简，删除前核实职责、消费者和必要保护；`cs-feat` 仅清除本次替代的旧逻辑，不自动扩张为专项清理。
 - 模块边界发生变化时，`cs-feat`、`cs-refactor` 和 `cs-code-review` 按需使用 `skills/cs-refactor/references/module-depth.md`。
 
