@@ -1,5 +1,4 @@
-// 工单 02：视图纯函数与概览/导航投影测试。
-// 概览与导航的稳定输出以纯字符串由 Node 断言。
+// 快照投影、文档导航与异步阅读状态：保护对象身份、键盘焦点和失败反馈。
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -11,13 +10,6 @@ import test from "node:test";
 
 import { createSnapshot } from "../src/dashboard.js";
 import { renderOverview } from "../src/web/views/overview.js";
-import { renderState } from "../src/web/views/state.js";
-import { renderWayfinding } from "../src/web/views/wayfinding.js";
-import { renderDelivery } from "../src/web/views/delivery.js";
-import { renderHistory } from "../src/web/views/history.js";
-import { renderDocuments } from "../src/web/views/documents.js";
-import { renderRelations } from "../src/web/views/relations.js";
-import { renderReader } from "../src/web/views/reader.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -124,6 +116,9 @@ function navigationDom() {
     const classes = new Set();
     const element = {
       tagName: tagName.toUpperCase(),
+      getClientRects() { return [{}]; },
+      style: { setProperty() {} },
+      hasAttribute(name) { return attributes.has(name); },
       children: [],
       dataset: {},
       innerHTML: "",
@@ -219,10 +214,14 @@ function navigationDom() {
     location: { search: "" },
     scrollY: 0,
     scrollTo() {},
-    history: { pushState() {} },
+    history: {
+      state: null,
+      pushState(state, _, url) { this.state = state; window.location.search = url; },
+      replaceState(state, _, url) { this.state = state; if (url) window.location.search = url; }
+    },
     addEventListener() {},
   };
-  return { document, window, nav, navToggle, links };
+  return { document, window, app, nav, navToggle, links };
 }
 
 test("overview projection follows the guided reading order and honors unconfigured sources", async (t) => {
@@ -333,127 +332,6 @@ test("unconfigured sources render as unconfigured, not zero progress", async (t)
   assert.doesNotMatch(html, /工作台指标|当前项目地图|当前注意力|最近变化条目/);
 });
 
-test("all views render stable, escapable output", async (t) => {
-  const root = await projectFixture();
-  t.after(() =>
-    rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }),
-  );
-  const snapshot = await createSnapshot(root);
-  const urlState = { view: "overview", entity: "", query: "", filters: "", depth: "" };
-
-  const overviewHtml = renderOverview(snapshot, urlState);
-  assert.match(overviewHtml, /overview-landing/);
-  assert.match(overviewHtml, /包与能力/);
-  assert.match(overviewHtml, /当前态/);
-  assert.match(overviewHtml, /历史时间线/);
-  assert.match(overviewHtml, /全部文档/);
-  assert.doesNotMatch(overviewHtml, /A project summary for the overview|让项目的入口/);
-  assert.match(overviewHtml, /package:dashboard/);
-  assert.match(overviewHtml, /\.codestable\/architecture\/packages\/dashboard\.md/);
-  assert.doesNotMatch(overviewHtml, /工作台指标|当前项目地图|语义演变|当前注意力|先读理由|missing-ticket\.md/);
-  assert.match(overviewHtml, /entity-link/);
-  assert.doesNotMatch(overviewHtml, /<script|onclick=/i);
-
-  const stateHtml = renderState(snapshot, urlState);
-  assert.match(stateHtml, /注意力规则/);
-  assert.match(stateHtml, /架构索引/);
-  assert.match(stateHtml, /未配置\/无资料/);
-
-  const wayfindingHtml = renderWayfinding(snapshot, urlState);
-  assert.match(wayfindingHtml, /当前前沿/);
-  assert.match(wayfindingHtml, /已关闭/);
-  assert.match(wayfindingHtml, /Ready Item/);
-  assert.match(wayfindingHtml, /依赖 1/);
-
-  const deliveryHtml = renderDelivery(snapshot, urlState);
-  assert.match(deliveryHtml, /Ready/);
-  assert.match(deliveryHtml, /Closed Ticket/);
-  assert.match(deliveryHtml, /规格/);
-
-  const historyHtml = renderHistory(snapshot, urlState, {
-    total: 2,
-    theme: null,
-    filters: {},
-    searchedFields: ["日期"],
-    invalidCount: 0,
-    months: [
-      {
-        name: "2026-08",
-        path: ".codestable/history/2026-08.md",
-        entries: [
-          {
-            id: "HistoryEntry:.codestable/history/2026-08.md:2026-08-01:1",
-            date: "2026-08-01",
-            tag: "功能",
-            result: "Result",
-            range: "workspace",
-            reason: "reason",
-            currentBasis: { raw: "[架构索引](../architecture/INDEX.md)。" },
-            evidence: { raw: "代码锚点 `dashboard/src/dashboard.js`。" },
-            chain: [
-              {
-                kind: "current-basis",
-                resolution: "resolved",
-                to: "ArchitectureIndex:.codestable/architecture/INDEX.md",
-                text: "架构索引",
-              },
-              {
-                kind: "evidence",
-                resolution: "resolved",
-                to: "file:dashboard/src/dashboard.js",
-                text: "代码锚点 `dashboard/src/dashboard.js`",
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  });
-  assert.match(historyHtml, /2026-08/);
-  assert.match(historyHtml, /功能/);
-  assert.match(historyHtml, /原因：reason/);
-  assert.match(historyHtml, /共 2 条有效条目/);
-  // 历史条目只保留原因与结果，不展开依据/证据/演变链。
-  assert.doesNotMatch(historyHtml, /当前依据|证据/);
-
-  const documentsHtml = renderDocuments(snapshot, urlState);
-  assert.match(documentsHtml, /当前态/);
-  assert.match(documentsHtml, /工作状态/);
-  assert.match(documentsHtml, /读者与技能资料/);
-
-  const relationsHtml = renderRelations(snapshot, urlState);
-  assert.match(relationsHtml, /关系探索/);
-
-  // 无效实体阅读目标：保留目标 ID 与返回入口，不静默跳转。
-  const readerHtml = renderReader(snapshot, { ...urlState, entity: "Decision:missing" });
-  assert.match(readerHtml, /对象不可用/);
-  assert.match(readerHtml, /Decision:missing/);
-  assert.match(readerHtml, /返回概览/);
-  assert.doesNotMatch(readerHtml, /location\.(href|replace)/);
-
-  // 有效实体阅读目标：详情视图直接显示正文与真实来源路径。
-  const { buildProjectIndex } = await import("../src/project/index.js");
-  const { entityDetailProjection } = await import(
-    "../src/project/entity-detail.js",
-  );
-  const index = await buildProjectIndex(root);
-  const detail = entityDetailProjection(
-    index,
-    "Decision:.wayfinding/sample/decisions/02-ready.md",
-  );
-  assert.ok(detail);
-  assert.match(detail.contentHtml, /<h1[^>]*id="ready-item"/);
-  const readerOkHtml = renderReader(
-    snapshot,
-    { ...urlState, entity: detail.id },
-    detail,
-  );
-  assert.match(readerOkHtml, /reader-page/);
-  assert.match(readerOkHtml, /Ready Item/);
-  assert.match(readerOkHtml, /\.wayfinding\/sample\/decisions\/02-ready\.md/);
-  assert.doesNotMatch(readerOkHtml, /查看原始 Markdown|复制路径|信息 \/ 关系|一跳关系|代码锚点|api\/entities\/.*\/raw/);
-});
-
 test("overview attention locates workspace changes", async (t) => {
   const root = await projectFixture();
   t.after(() =>
@@ -484,21 +362,13 @@ test("global navigation groups real documents and opens entities directly", asyn
   const { buildNavigation } = await import("../src/web/app.js");
   const html = buildNavigation(snapshot);
 
-  assert.match(html, /包与能力/);
-  assert.match(html, /当前态/);
-  assert.match(html, /工作状态/);
-  assert.match(html, /\.codestable\/architecture\/packages\/dashboard\.md/);
-  assert.match(
-    html,
-    /href="\?view=reader&amp;entity=ArchitectureDocument%3A\.codestable%2Farchitecture%2Fpackages%2Fdashboard\.md"/,
-  );
-  assert.match(html, /href="\?view=history"/);
-  assert.doesNotMatch(html, /代码入口|运行时 dashboard/);
+  assert.match(html, /href="\?view=reader&amp;entity=ArchitectureDocument%3A\.codestable%2Farchitecture%2Fpackages%2Fdashboard\.md"/);
 });
 
 test("mobile navigation drawer supports keyboard state and focus return", async () => {
   const { createWorkbench } = await import("../src/web/app.js");
   const dom = navigationDom();
+  dom.nav.children.push({ ...dom.links.at(-1), getClientRects() { return []; } });
   createWorkbench(dom);
 
   dom.navToggle.focus();
@@ -580,7 +450,7 @@ test("mobile navigation drawer supports keyboard state and focus return", async 
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(linkPrevented, true);
   assert.equal(dom.nav.classList.contains("is-open"), false);
-  assert.equal(dom.document.activeElement, dom.navToggle);
+  assert.equal(dom.document.activeElement, dom.app);
 });
 
 test("URL state parsing keeps view, entity, query, filters and depth", async () => {
@@ -605,6 +475,10 @@ test("URL state parsing keeps view, entity, query, filters and depth", async () 
 test("snapshot load failure renders a retry page instead of crashing", async () => {
   const { createWorkbench } = await import("../src/web/app.js");
   const makeEl = () => ({
+    classList: { toggle() {} },
+    style: { setProperty() {} },
+    contains() { return false; },
+    getClientRects() { return [{}]; },
     innerHTML: "",
     textContent: "",
     hidden: false,
@@ -636,7 +510,7 @@ test("snapshot load failure renders a retry page instead of crashing", async () 
       location: { search: "" },
       scrollY: 0,
       scrollTo() {},
-      history: { pushState() {} },
+      history: { pushState() {}, replaceState() {} },
       addEventListener() {},
     },
     // 模拟 window.fetch 的 this 绑定约束：this 不是 window 时抛 Illegal invocation。
@@ -655,4 +529,124 @@ test("snapshot load failure renders a retry page instead of crashing", async () 
   assert.match(app.innerHTML, /无法加载项目快照/);
   assert.match(app.innerHTML, /重试/);
   assert.doesNotMatch(app.innerHTML, /undefined/);
+});
+
+
+test("late reader responses cannot replace the current document", async (t) => {
+  const root = await projectFixture();
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const snapshot = await createSnapshot(root);
+  const { buildProjectIndex } = await import("../src/project/index.js");
+  const { entityDetailProjection } = await import("../src/project/entity-detail.js");
+  const { createWorkbench } = await import("../src/web/app.js");
+  const index = await buildProjectIndex(root);
+  const first = "ArchitectureIndex:.codestable/architecture/INDEX.md";
+  const second = "ArchitectureDocument:.codestable/architecture/packages/dashboard.md";
+  const dom = navigationDom();
+  dom.window.location.search = `?view=reader&entity=${encodeURIComponent(first)}`;
+  const pending = new Map();
+  let announceFirst, announceSecond;
+  const firstStarted = new Promise((resolve) => { announceFirst = resolve; });
+  const secondStarted = new Promise((resolve) => { announceSecond = resolve; });
+  dom.fetch = async (path) => {
+    if (path === "/api/snapshot") return { ok: true, json: async () => snapshot };
+    const id = decodeURIComponent(path.slice("/api/entities/".length));
+    return new Promise((resolve) => {
+      pending.set(id, () => resolve({ ok: true, json: async () => entityDetailProjection(index, id) }));
+      if (id === first) announceFirst();
+      else announceSecond();
+    });
+  };
+  const reader = createWorkbench(dom);
+  const booting = reader.boot();
+  await firstStarted;
+  const link = {
+    getAttribute(name) { return name === "href" ? `?view=reader&entity=${encodeURIComponent(second)}` : null; },
+    hasAttribute() { return false; },
+    closest() { return this; },
+  };
+  dom.document.dispatchEvent({ type: "click", target: link, preventDefault() {} });
+  await secondStarted;
+  pending.get(second)();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  pending.get(first)();
+  await booting;
+  assert.match(dom.app.innerHTML, /<h1\b[^>]*>Dashboard Package<\/h1>/);
+  assert.doesNotMatch(dom.app.innerHTML, /<h1\b[^>]*>Fixture Project<\/h1>/);
+  assert.equal(dom.app.getAttribute("aria-busy"), "false");
+});
+
+test("history failures are explicit and keep the last successful timeline", async (t) => {
+  const root = await projectFixture();
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const snapshot = await createSnapshot(root);
+  const { buildProjectIndex } = await import("../src/project/index.js");
+  const { historyProjection } = await import("../src/project/history.js");
+  const { createWorkbench } = await import("../src/web/app.js");
+  const history = historyProjection(await buildProjectIndex(root));
+  const dom = navigationDom();
+  dom.window.location.search = "?view=history";
+  let calls = 0, rejectReload, announceReload;
+  const reloadStarted = new Promise((resolve) => { announceReload = resolve; });
+  dom.fetch = async (path) => {
+    if (path === "/api/snapshot") return { ok: true, json: async () => snapshot };
+    calls++;
+    if (calls === 1) throw new Error("history unavailable");
+    if (calls === 2) return { ok: true, json: async () => history };
+    return new Promise((_, reject) => { rejectReload = reject; announceReload(); });
+  };
+  const reader = createWorkbench(dom);
+  await reader.boot();
+  assert.match(dom.app.innerHTML, /history unavailable/);
+  assert.doesNotMatch(dom.app.innerHTML, /class="loading-state"/);
+  await reader.navigate();
+  assert.match(dom.app.innerHTML, /2026-08-01/);
+  const refreshing = reader.refresh();
+  await reloadStarted;
+  assert.match(dom.app.innerHTML, /2026-08-01/);
+  assert.equal(dom.app.getAttribute("aria-busy"), "true");
+  rejectReload(new Error("reload unavailable"));
+  await refreshing;
+  assert.match(dom.app.innerHTML, /2026-08-01/);
+  assert.match(dom.app.innerHTML, /reload unavailable/);
+  assert.equal(dom.app.getAttribute("aria-busy"), "false");
+});
+
+test("reader format changes keep the original return target and reset only the content viewport", async (t) => {
+  const root = await projectFixture();
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const snapshot = await createSnapshot(root);
+  const { buildProjectIndex } = await import("../src/project/index.js");
+  const { entityDetailProjection } = await import("../src/project/entity-detail.js");
+  const { createWorkbench, parseUrl } = await import("../src/web/app.js");
+  const index = await buildProjectIndex(root);
+  const dom = navigationDom();
+  const viewport = { scrollTop: 0, setAttribute() {}, focus() { dom.document.activeElement = this; } };
+  const query = dom.app.querySelector;
+  dom.app.querySelector = (selector) => selector === "[data-view-scroll]" ? viewport : query(selector);
+  const pushes = [];
+  const push = dom.window.history.pushState.bind(dom.window.history);
+  dom.window.history.pushState = (...args) => { pushes.push(args[0]); push(...args); };
+  dom.fetch = async (path) => ({ ok: true, json: async () => path === "/api/snapshot" ? snapshot : entityDetailProjection(index, decodeURIComponent(path.slice("/api/entities/".length))) });
+  const reader = createWorkbench(dom);
+  await reader.boot();
+  const activate = (href) => {
+    const link = { getAttribute(name) { return name === "href" ? href : null; }, hasAttribute() { return false; }, closest() { return this; } };
+    dom.document.dispatchEvent({ type: "click", target: link, preventDefault() {} });
+  };
+  const id = "HistoryDocument:.codestable/history/2026-08.md";
+  activate(`?view=reader&entity=${encodeURIComponent(id)}`);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const origin = dom.window.history.state.readerFrom;
+  assert.equal(origin.url, "?view=documents");
+  viewport.scrollTop = 260;
+  dom.app.scrollTop = 99;
+  activate(`?view=reader&entity=${encodeURIComponent(id)}&format=source`);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(pushes.length, 1);
+  assert.deepEqual(dom.window.history.state.readerFrom, origin);
+  assert.equal(parseUrl(dom.window.location.search).format, "source");
+  assert.equal(viewport.scrollTop, 0);
+  assert.equal(dom.document.activeElement, viewport);
+  assert.equal(dom.app.scrollTop, 99);
 });

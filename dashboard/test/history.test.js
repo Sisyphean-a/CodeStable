@@ -11,6 +11,9 @@ import test from "node:test";
 import { buildProjectIndex } from "../src/project/index.js";
 import { historyProjection, parseHistoryFilters } from "../src/project/history.js";
 import { startDashboard } from "../src/dashboard.js";
+import { entityDetailProjection, rawContentProjection } from "../src/project/entity-detail.js";
+import { createSnapshotProjection } from "../src/project/projections.js";
+import { renderReader } from "../src/web/views/reader.js";
 
 const ENTRY = (date, tag = "功能", extra = "") =>
   `- ${date} · [${tag}] Result ${date}. 范围：workspace${extra}\n` +
@@ -36,6 +39,39 @@ async function fixture() {
   );
   return root;
 }
+
+test("month reading isolates source records and diagnostics while retaining original content", async (t) => {
+  const root = await fixture();
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  const source = "# 2026-08\n\n" + ENTRY("2026-08-03", "演进") +
+    "- 2026-08-02 · [功能] <img src=x onerror=alert(1)>。范围：workspace\n  原因：Literal markup.\n" +
+    "- 2026-08-01 · [坏标签] Broken\n";
+  await writeFile(join(root, ".codestable", "history", "2026-08.md"), source);
+  await writeFile(join(root, ".codestable", "history", "2026-07.md"),
+    "# 2026-07\n\n" + ENTRY("2026-07-15") + "- 2026-07-10 · [坏标签] Other broken row\n");
+  const index = await buildProjectIndex(root);
+  const id = "HistoryDocument:.codestable/history/2026-08.md";
+  const detail = entityDetailProjection(index, id);
+  assert.equal(detail.history.total, 2);
+  assert.equal(detail.history.invalidCount, 1);
+  assert.equal(historyProjection(index).invalidCount, 2);
+  assert.deepEqual(detail.history.months.map((month) => month.path), [".codestable/history/2026-08.md"]);
+  assert.deepEqual(detail.history.months[0].entries.map((entry) => entry.date), ["2026-08-03", "2026-08-02"]);
+  assert.equal(rawContentProjection(index, id).content, source);
+  const snapshot = createSnapshotProjection(index);
+  const html = renderReader(snapshot, { view: "reader", entity: id }, detail);
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(html, /<img\b|2026-07-15/);
+  assert.match(html, /format=source/);
+  const original = renderReader(snapshot, { view: "reader", entity: id, format: "source" }, detail);
+  assert.match(original, /Broken/);
+  assert.doesNotMatch(original, /<img\b/);
+  const { history: _, ...oldServiceDetail } = detail;
+  const unavailable = renderReader(snapshot, { view: "reader", entity: id }, oldServiceDetail);
+  assert.match(unavailable, /role="alert"/);
+  assert.match(unavailable, /format=source/);
+  assert.doesNotMatch(unavailable, /class="timeline-entry"/);
+});
 
 test("timeline follows month-file reverse order and same-day write order", async (t) => {
   const root = await fixture();

@@ -14,7 +14,6 @@ import {
   searchProjection,
 } from "../src/project/search.js";
 import { startDashboard } from "../src/dashboard.js";
-import { renderDocuments } from "../src/web/views/documents.js";
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "codestable-search-"));
@@ -183,7 +182,7 @@ test("filters, no-results and unindexed scope behave per contract", async (t) =>
   assert.equal(normalizeTerm("  Foo_Bar-01  "), "foo bar 01");
 });
 
-test("search API works over HTTP and documents view renders results and no-results", async (t) => {
+test("search APIs preserve entity results and group document hits by source", async (t) => {
   const root = await fixture();
   const dashboard = await startDashboard(root, {
     openBrowser: false,
@@ -219,37 +218,21 @@ test("search API works over HTTP and documents view renders results and no-resul
   ).then((response) => response.json());
   assert.equal(noResult.total, 0);
 
-  // 视图渲染：结果列表 + 无结果状态 + 未索引范围。
-  const resultHtml = renderDocuments(snapshot, {
-    view: "documents",
-    entity: "",
-    query: "Alpha",
-    filters: "",
-    depth: "",
-  }, body);
-  assert.match(resultHtml, /3 个结果/);
-  assert.match(resultHtml, /命中：标题/);
-  assert.match(resultHtml, /entity-link/);
+  const documents = await fetch(
+    `${dashboard.address}/api/search?mode=documents&q=dashboard`,
+  ).then((response) => response.json());
+  assert.equal(new Set(documents.results.map((item) => item.path)).size, documents.total);
+  assert.ok(documents.total > 0);
+  assert.ok(documents.results.every((item) => snapshot.documents.some((document) => document.id === item.id)));
+  assert.ok(!documents.results.some((item) => item.kind === "CodeAnchor" || item.kind === "HistoryEntry"));
 
-  const noResultHtml = renderDocuments(snapshot, {
-    view: "documents",
-    entity: "",
-    query: "zzz",
-    filters: "kind:Ticket",
-    depth: "",
-  }, noResult);
-  assert.match(noResultHtml, /没有匹配/);
-  assert.match(noResultHtml, /可搜索字段/);
-  assert.match(noResultHtml, /清除搜索与筛选，返回目录/);
-
-  const unindexedHtml = renderDocuments(snapshot, {
-    view: "documents",
-    entity: "",
-    query: "",
-    filters: "",
-    depth: "",
-    unindexed: "1",
-  }, { query: "", filters: {}, results: [], total: 0, unindexed: [{ path: "notes/draft.md", reason: "未在受支持资料位置" }], includeUnindexed: true });
-  assert.match(unindexedHtml, /未索引文档/);
-  assert.match(unindexedHtml, /notes\/draft\.md/);
+  const filtered = await fetch(
+    `${dashboard.address}/api/search?mode=documents&filters=kind:Ticket,state:open`,
+  ).then((response) => response.json());
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.results[0].id, "Ticket:.delivery/sample/tickets/01-ticket.md");
+  const noDocument = await fetch(
+    `${dashboard.address}/api/search?mode=documents&q=zzz`,
+  ).then((response) => response.json());
+  assert.equal(noDocument.total, 0);
 });

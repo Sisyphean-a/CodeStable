@@ -2,6 +2,8 @@
 // 大小写不敏感英文、路径片段、多词 AND 与可见筛选。
 // 正文段落参与术语搜索；任意 frontmatter 键值和未索引 Markdown 不参与搜索。
 
+import { createDocumentProjection } from "./projections.js";
+
 const AUTHORITY_ORDER = [
   "environment",
   "current-state",
@@ -26,7 +28,10 @@ function searchContext(index) {
     list.push(relation);
     relationsFrom.set(relation.from, list);
   }
-  const context = { sourcesById, entitiesById, relationsFrom, projectionsById: new Map() };
+  const context = {
+    sourcesById, entitiesById, relationsFrom, projectionsById: new Map(), contentBySource: new Map(),
+    documentsByPath: new Map(createDocumentProjection(index).map((document) => [document.path, document])),
+  };
   SEARCH_CONTEXT_CACHE.set(index, context);
   return context;
 }
@@ -34,18 +39,23 @@ function searchContext(index) {
 function getSearchableEntity(entity, context) {
   const cached = context.projectionsById.get(entity.id);
   if (cached) return cached;
+  const source = entity.source ? context.sourcesById.get(entity.source.id) : null;
+  if (source && !context.contentBySource.has(source.id)) {
+    context.contentBySource.set(source.id, contentWithoutHeadings(source.content ?? ""));
+  }
   const projection = searchableEntity(
     entity,
     context.sourcesById,
     context.entitiesById,
     context.relationsFrom,
+    context.contentBySource,
   );
   context.projectionsById.set(entity.id, projection);
   return projection;
 }
 
 // 每个实体的可搜索字段投影。
-function searchableEntity(entity, sourcesById, entitiesById, relationsFrom) {
+function searchableEntity(entity, sourcesById, entitiesById, relationsFrom, contentBySource) {
   const source = entity.source ? sourcesById.get(entity.source.id) : null;
   const outgoing = [
     ...(relationsFrom.get(entity.id) ?? []),
@@ -82,7 +92,7 @@ function searchableEntity(entity, sourcesById, entitiesById, relationsFrom) {
     relationKinds,
     relationTargets,
     resolutions,
-    content: contentWithoutHeadings(source?.content ?? ""),
+    content: source ? contentBySource.get(source.id) : "",
     sourceOrder: entity.sourceOrder ?? 0,
   };
 }
@@ -268,7 +278,7 @@ export function applyFilters(entity, filters) {
   return true;
 }
 
-// 搜索投影。query 为空时返回空结果（目录仍由客户端展示）。
+// 实体搜索保留既有协议；文档模式按来源合并命中，允许只使用筛选。
 export function searchProjection(index, options = {}) {
   const query = options.query ?? "";
   const filters = parseFilters(options.filters);
@@ -292,7 +302,7 @@ export function searchProjection(index, options = {}) {
     .split(" ")
     .filter(Boolean);
 
-  if (terms.length === 0) {
+  if (terms.length === 0 && options.mode !== "documents") {
     return {
       query,
       searchedFields: searchFields(),
@@ -312,9 +322,9 @@ export function searchProjection(index, options = {}) {
     const projection = getSearchableEntity(entity, context);
     if (!applyFilters(projection, filters)) continue;
     if (terms.every((term) => matchesEntity(term, projection))) {
-      const bestScore = Math.min(
-        ...terms.map((term) => rankScore(term, projection)),
-      );
+      const bestScore = terms.length
+        ? Math.min(...terms.map((term) => rankScore(term, projection)))
+        : 3;
       const hitFields = [
         ...new Set(terms.flatMap((term) => matchedFields(term, projection))),
       ];
@@ -348,11 +358,30 @@ export function searchProjection(index, options = {}) {
     return left.score.path.localeCompare(right.score.path);
   });
 
+  let visibleResults = results;
+  if (options.mode === "documents") {
+    const byPath = new Map();
+    for (const result of results) {
+      const document = context.documentsByPath.get(result.entity.path);
+      if (!document) continue;
+      const existing = byPath.get(document.path);
+      if (existing) {
+        existing.hitFields = [...new Set([...existing.hitFields, ...result.hitFields])];
+      } else {
+        byPath.set(document.path, {
+          ...result,
+          entity: { ...result.entity, ...document },
+        });
+      }
+    }
+    visibleResults = [...byPath.values()];
+  }
+
   return {
     query,
     searchedFields: searchFields(),
     filters: Object.fromEntries(Object.entries(filters).filter(([, v]) => v.length)),
-    results: results.map(({ entity, hitFields }) => ({
+    results: visibleResults.map(({ entity, hitFields }) => ({
       id: entity.id,
       kind: entity.kind,
       title: entity.title,
@@ -366,7 +395,7 @@ export function searchProjection(index, options = {}) {
       hitFields,
       snippet: contentSnippet(entity.content, terms),
     })),
-    total: results.length,
+    total: visibleResults.length,
     unindexed,
     includeUnindexed,
   };

@@ -308,6 +308,7 @@ test("missing optional sources are unconfigured, not zero progress", async (t) =
   assert.deepEqual(index.project, {
     root,
     name: "Minimal",
+    directoryName: root.split(/[\\/]/).at(-1),
     hasArchitectureIndex: true,
     hasRequirementsContext: false,
   });

@@ -1,6 +1,8 @@
 // 实体详情与原始内容投影：API 只接受稳定实体 ID，不接收任意路径。
 
 import { createMarkdownRenderer } from "../server/markdown-render.js";
+import { createDocumentProjection } from "./projections.js";
+import { historyProjection } from "./history.js";
 
 // 稳定 ID 形状：`<kind>:<relpath>`、`source:<relpath>`、`file:<relpath>`、
 // `HistoryEntry:<relpath>:<date>:<seq>`、`GitCommit:<hash>`、`CodeAnchor:<symbol>`。
@@ -32,6 +34,8 @@ function oneHopRelations(relations, entitiesById, entityId, sourceId = null) {
     const target = relation.to ? entitiesById.get(relation.to) : null;
     return {
       id: relation.id,
+      from: relation.from,
+      sourceTitle: entitiesById.get(relation.from)?.title ?? null,
       kind: relation.kind,
       direction,
       to: relation.to,
@@ -64,6 +68,8 @@ export function entityDetailProjection(index, entityId) {
   const entitiesById = new Map(index.entities.map((item) => [item.id, item]));
 
   const source = entity.source ? sourcesById.get(entity.source.id) : null;
+  const documents = createDocumentProjection(index);
+  const documentsByPath = new Map(documents.map((document) => [document.path, document]));
 
   // 正文链接映射：来源文件的 links-to 关系（resolved → 内部实体）。
   const linkMap = new Map();
@@ -103,6 +109,7 @@ export function entityDetailProjection(index, entityId) {
         }
       : null,
     meta,
+    document: source ? documentsByPath.get(source.path) ?? null : null,
     hasMarkdown,
     status: source?.validity === "valid" ? "available" : source?.validity ?? "unavailable",
     headings: source?.headings ?? [],
@@ -114,6 +121,19 @@ export function entityDetailProjection(index, entityId) {
         diagnostic.relatedTarget === entity.id,
     ),
   };
+  // 入向关系导航到引用方，不把当前文档再次当作目标；来源实体归并到可读文档。
+  for (const relation of [...detail.relations.outgoing, ...detail.relations.incoming]) {
+    const otherId = relation.direction === "incoming" ? relation.from : relation.to;
+    const other = entitiesById.get(otherId);
+    const path = other?.source?.id?.replace(/^source:/, "") ??
+      (otherId?.startsWith("source:") ? otherId.slice(7) : null);
+    const document = path ? documentsByPath.get(path) : null;
+    relation.documentId = document?.id ?? null;
+    relation.documentTitle = document?.title ?? null;
+  }
+  if (entity.kind === "HistoryDocument" && hasMarkdown) {
+    detail.history = historyProjection(index, { source: source.id });
+  }
   if (hasMarkdown) {
     const renderer = createMarkdownRenderer(linkMap);
     detail.contentHtml = renderer.render(source.content, {

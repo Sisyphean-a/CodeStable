@@ -348,6 +348,7 @@ export async function buildProjectIndex(projectRoot, previous) {
     project: {
       root: projectRoot,
       name: projectName,
+      directoryName,
       hasArchitectureIndex,
       hasRequirementsContext,
     },

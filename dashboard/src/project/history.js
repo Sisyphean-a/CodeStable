@@ -11,6 +11,7 @@ export function historyProjection(index, options = {}) {
 
   const entries = index.entities
     .filter((entity) => entity.kind === "HistoryEntry")
+    .filter((entry) => !options.source || entry.source?.id === options.source)
     .filter((entry) => applyHistoryFilters(entry, filters))
     .filter((entry) => themeMatches(entry, theme));
 
@@ -88,7 +89,7 @@ export function historyProjection(index, options = {}) {
       "规范主题（结果/原因/证据）",
     ],
     months: monthGroups,
-    invalidCount: countInvalid(index),
+    invalidCount: countInvalid(index, options.source),
   };
 }
 
@@ -175,9 +176,9 @@ export function normalizeTheme(theme) {
     .filter(Boolean);
 }
 
-function countInvalid(index) {
+function countInvalid(index, source) {
   return index.diagnostics.filter(
-    (diagnostic) => diagnostic.code === "history-format",
+    (diagnostic) => diagnostic.code === "history-format" && (!source || diagnostic.source === source),
   ).length;
 }
 

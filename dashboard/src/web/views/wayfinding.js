@@ -10,7 +10,7 @@ import {
   pill,
   sectionTitle,
   sideNav,
-  skeleton,
+  loadingState,
 } from "./shared.js";
 import { renderDag } from "../graph.js";
 
@@ -138,7 +138,7 @@ function renderGraphSection(snapshot, urlState, graphData) {
   if (graphData === null) {
     return `${sectionTitle(`依赖图：${entity?.title ?? urlState.entity}（深度 ${depth}）`)}
       <p><a class="clear-link" href="?view=wayfinding">关闭图，返回行动列表</a></p>
-      ${skeleton(6)}
+      ${loadingState()}
     `;
   }
   const rendered = renderDag(graphData);

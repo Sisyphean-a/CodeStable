@@ -123,6 +123,10 @@ test("entity detail and raw projections expose content, relations and diagnostic
   assert.ok(
     detail.relations.incoming.some((relation) => relation.kind === "contains"),
   );
+  const reference = detail.relations.incoming.find((relation) => relation.kind === "links-to");
+  assert.equal(reference.documentId, "DecisionMap:.wayfinding/sample/map.md");
+  assert.notEqual(reference.documentId, detail.id);
+  assert.equal(detail.document.id, detail.id);
   const raw = rawContentProjection(index, detail.id);
   assert.ok(raw);
   assert.match(raw.content, /状态: 打开/);

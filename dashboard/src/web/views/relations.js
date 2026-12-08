@@ -7,7 +7,7 @@ import {
   emptyState,
   pageFrame,
   sectionTitle,
-  skeleton,
+  loadingState,
 } from "./shared.js";
 import { renderDag } from "../graph.js";
 
@@ -61,7 +61,7 @@ export function renderRelations(snapshot, urlState, relationData = null, error =
           ? '<p class="empty">关系数据加载失败。</p>'
           : relationData
             ? renderRelationGraph(snapshot, urlState, relationData)
-            : skeleton(5)
+            : loadingState()
     }
   `;
 

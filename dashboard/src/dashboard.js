@@ -171,6 +171,7 @@ export async function startDashboard(startDirectory, options = {}) {
         query: url.searchParams.get("q") ?? "",
         filters: url.searchParams.get("filters") ?? "",
         includeUnindexed: url.searchParams.get("unindexed") === "1",
+        mode: url.searchParams.get("mode") ?? "entities",
       });
       send(response, 200, "application/json; charset=utf-8", JSON.stringify(result));
       return;

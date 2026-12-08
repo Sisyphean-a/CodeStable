@@ -123,6 +123,7 @@ export function createSnapshotProjection(index, snapshotState) {
     project: {
       root: ".",
       name: projectEntity?.title ?? index.project.name,
+      directoryName: index.project.directoryName,
       hasArchitectureIndex: index.project.hasArchitectureIndex,
       hasRequirementsContext: index.project.hasRequirementsContext,
     },

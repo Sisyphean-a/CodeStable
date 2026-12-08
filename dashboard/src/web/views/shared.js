@@ -21,6 +21,10 @@ export function pathLink(path, text) {
   return `<a class="path-link" href="${href}">${escapeHtml(text ?? path)}</a>`;
 }
 
+export function searchInput({ id, name, value = "", placeholder, label }) {
+  return `<label class="search-field" for="${id}"><svg class="search-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="sr-only">${escapeHtml(label)}</span><input id="${id}" name="${name}" type="search" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off"></label>`;
+}
+
 export function pill(text, tone = "neutral") {
   return `<span class="pill pill-${tone}">${escapeHtml(text)}</span>`;
 }
@@ -29,14 +33,32 @@ export function emptyState(text) {
   return `<p class="empty">${escapeHtml(text)}</p>`;
 }
 
-// 加载骨架：形状与列表/正文近似的占位，替代转圈与纯文本。
-export function skeleton(lines = 4) {
-  const widths = ["", " short", " mid", "", " short", ""];
-  const body = Array.from(
-    { length: lines },
-    (_, index) => `<span class="skeleton-line${widths[index % widths.length]}"></span>`,
-  ).join("");
-  return `<div class="skeleton" role="status" aria-label="正在加载">${body}</div>`;
+// 兼容视图与阅读页共用加载状态，不用虚构内容形状替代真实进展。
+export function loadingState() {
+  return '<div class="loading-state" role="status"><span class="spinner" aria-hidden="true"></span>正在读取资料…</div>';
+}
+
+// 长目录和历史按页展示，筛选条件由同一 URL 保留。
+export function paginate(items, state) {
+  const size = 100;
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(pages, Math.max(1, Number.parseInt(state.page, 10) || 1));
+  const offset = (current - 1) * size;
+  return { items: items.slice(offset, offset + size), current, pages, total: items.length, offset, size };
+}
+
+export function pageUrl(state, number, anchor = "") {
+  const params = new URLSearchParams(Object.entries(state).filter(([, value]) => value));
+  params.delete("anchor");
+  params.set("page", String(number));
+  if (anchor) params.set("anchor", anchor);
+  return `?${params}`;
+}
+
+export function paginationNav(page, state) {
+  if (page.pages <= 1) return "";
+  const href = (number) => escapeHtml(pageUrl(state, number));
+  return `<nav class="pagination" aria-label="资料分页"><span class="meta">第 ${page.current} / ${page.pages} 页 · ${page.total} 项</span><div>${page.current > 1 ? `<a class="button button-quiet" href="${href(page.current - 1)}">上一页</a>` : ""}${page.current < page.pages ? `<a class="button button-quiet" href="${href(page.current + 1)}">下一页</a>` : ""}</div></nav>`;
 }
 
 export function sectionTitle(text) {

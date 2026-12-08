@@ -33,6 +33,7 @@ code-paths:
 - 核心对象是文档，核心动作是打开、阅读、查找和继续追踪。
 - 首页应直接提供所有可读文档的入口，不要求用户先接受项目概览或系统推测。
 - 节点图、分类和搜索都是文档索引方式；节点与关系必须来自可验证的项目资料，不生成兴趣推荐或似是而非的解释。
+- 文档搜索按来源文档归并，代码锚点与历史条目不充当同一份全文的重复入口；实体检索协议仍独立保留。关系地图围绕当前选择的文档展示明确的入向、出向关系，不以压缩字号换取全图可见。
 - 阅读深度由开发者决定；面板不强迫完整盘点项目，也不强迫理解实现细节。
 - 面板不主动评价项目价值，不做无请求治理，不执行技能任务，不认领或关闭工作项。
 - `archify` 可借鉴其统一的空间表达、节点聚焦和关系可读性，但不引入流程编排、演示叙事或自动推断作为面板目标。
@@ -41,8 +42,8 @@ code-paths:
 
 - `src/project/`：`root.js`（项目根发现）、`sources.js`（资料枚举与 SourceDocument，含 raw 原文与按元数据缓存复用）、`markdown.js`（frontmatter/标题锚点/显式链接）、`index.js`（ProjectIndex 构建、实体、历史解析、Git 扫描）、`relations.js`（正式关系与目标解析）、`diagnostics.js`、`projections.js`（兼容快照、文档目录与文档地图投影）、`entity-detail.js`（实体详情/原文投影与 ID 安全校验）、`search.js`（结构化搜索）、`history.js`（语义历史时间线）、`graph.js`（decision/ticket 依赖 DAG）、`relation-graph.js`（局部关系图）。
 - `src/server/`：`refresh-store.js`（指纹轮询、完整重建、原子替换、stale）、`static.js`（同源静态资源与安全头）、`markdown-render.js`（受限 markdown-it 渲染：html 关闭、linkify/图片禁用、链接按解析状态应用安全规则）。
-- `src/web/`：`index.html` + `app.js`（History API 路由、SSE 协调、视图分发）+ `views/*.js`（文档入口、地图、阅读与兼容视图纯函数）+ `graph.js`（原生 SVG 有界图布局）+ `styles.css`（编辑式极简）。
-- API：`/api/snapshot`、`/api/entities/:id`、`/api/entities/:id/raw`、`/api/search`、`/api/history`、`/api/graph`、`/api/relations`、`/events`；客户端只按稳定实体 ID 请求，静态资源与 API 拒绝路径穿越，响应带明确 MIME、`nosniff` 与同源 CSP。
+- `src/web/`：`index.html` + `app.js`（History API 来路与位置、请求取消与过期响应隔离、SSE 协调）+ `views/*.js`（文档目录、局部关系地图、阅读与兼容视图纯函数）+ `graph.js`（兼容视图的原生 SVG 有界图布局）+ `styles.css`（统一浅色阅读系统，桌面常驻目录、窄屏目录抽屉）。主阅读面的工具区与对象滚动视口分离，位置按对象视口恢复；兼容入口保留整页滚动。
+- API：`/api/snapshot`、`/api/entities/:id`、`/api/entities/:id/raw`、`/api/search`、`/api/history`、`/api/graph`、`/api/relations`、`/events`；客户端只按稳定实体 ID 请求，静态资源与 API 拒绝路径穿越，响应带明确 MIME、`nosniff` 与同源 CSP。`/api/search` 默认保留实体结果，`mode=documents` 按来源归并为可读文档并允许无关键词筛选；实体详情同时提供来源文档及引用方的可读文档身份，反向引用不能再次指向被引用文档本身。`HistoryDocument` 详情附带仅属于来源月文件的 `history` 投影，原文与原始 Markdown 接口保留；默认条目阅读与 `format=source` 原文阅读共享文档身份，切换展示不新增文档跳转。
 
 ## 依赖与质量
 
