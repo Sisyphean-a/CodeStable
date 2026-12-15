@@ -28,7 +28,7 @@ argument-hint: "<请求或问题>"
 | 审查明确代码差异、分支或提交 | `cs-code-review` |
 | 写入已确认的项目记忆，或修复已发现的局部记忆规范冲突 | `cs-domain` |
 | 剪除陈旧项目记忆 | `cs-docs-neat` |
-| 保存、恢复或删除大型任务的临时目标、用户重点和进度 | `cs-checkpoint` |
+| 把已有的用户与 AI 对话整理成访谈稿 | `cs-checkpoint` |
 | 按轮次压力测试计划、决定或想法 | `grilling` |
 | 按轮次访谈并在整体确认后维护项目当前态 | `grill-with-docs` |
 | 把未决领域语言、规则与边界讨论清楚 | `domain-modeling` |
