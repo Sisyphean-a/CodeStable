@@ -59,4 +59,3 @@ CodeStable 保留以项目理解为核心的 AI 编程技能和可选本地只�
 - `skills/cs-docs/references/flow-doc.md`
 - `skills/cs-checkpoint/SKILL.md`
 - `skills/grilling/SKILL.md`
-- `skills/grill-with-docs/SKILL.md`

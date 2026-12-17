@@ -17,13 +17,13 @@ code-paths:
 
 ## 职责地图
 
-- 任务分诊与交付：`cs`、`cs-feat`、`cs-issue`、`cs-refactor`、`cs-code-review`、`cs-audit`。
+- 任务分诊与交付：`cs-feat`、`cs-issue`、`cs-refactor`、`cs-code-review`、`cs-audit`。
 - 项目理解与读者文档：`cs-explain`、`cs-learn`、`cs-docs`。
 - 项目当前态：`cs-domain`、`cs-onboard`、`cs-docs-neat`、`domain-modeling`。
 - 已有对话整理：`cs-checkpoint`。
-- 目标与方案澄清：`cs-goal`、`cs-ui-design`、`grilling`、`grill-with-docs`、`cs-req`。
+- 目标与方案澄清：`cs-goal`、`grilling`、`cs-req`。
 
-`cs`、`cs-onboard`、`cs-docs-neat`、`cs-checkpoint` 和 `grill-with-docs` 需要用户显式调用；其余技能可按请求自动选择。完整判定以各自的 `SKILL.md` frontmatter 为准。
+`cs-onboard`、`cs-docs-neat` 和 `cs-checkpoint` 需要用户显式调用；其余技能可按请求自动选择。完整判定以各自的 `SKILL.md` frontmatter 为准。
 
 ## 产品主线
 
@@ -39,8 +39,8 @@ code-paths:
 ## 关键依赖与边界
 
 - 日常事实查询、局部修复和常规审查由当前 agent 直接执行；只有高风险最终差异在冻结后进入独立 Pi 会话或人工审查，技能包因此无需子代理插件或自动派发运行时。
-- `cs-domain` 的项目记忆规则唯一由 `skills/cs-domain/references/memory-model.md` 定义；`cs-onboard`、`cs-goal` 和 `grill-with-docs` 按需引用它；已发现的局部规范冲突由 `cs-domain` 的局部修复分支处理。
-- `cs-goal` 只把从零想法或现有整体偏离感收敛成已确认的产品主线，不产出解决方案、界面设计或代码；`cs-feat` 在用户要求直接交付时以内嵌 Goal Read 承接目标型委托，不自动串联 `cs-goal`，独立视觉方案仍由 `cs-ui-design` 拥有。
+- `cs-domain` 的项目记忆规则唯一由 `skills/cs-domain/references/memory-model.md` 定义；`cs-onboard`、`cs-goal` 和 `grilling` 按需引用它；已发现的局部规范冲突由 `cs-domain` 的局部修复分支处理。
+- `cs-goal` 只把从零想法或现有整体偏离感收敛成已确认的产品主线，不产出解决方案、界面设计或代码；`cs-feat` 在用户要求直接交付时以内嵌 Goal Read 承接目标型委托，不自动串联 `cs-goal`。
 - `cs-explain` 拥有当前项目的即时解释，并按问题选择文字、图、树、伪代码、diff 或临时 HTML；`cs-learn` 只在当前对话中用项目代码、测试和必要的一手资料带读并验证理解；`cs-docs` 仅在用户要求长期材料时按 `skills/cs-docs/references/flow-doc.md` 写独立读者流程文档。
 - `cs-req` 拥有用户语需求文档及其可选伴生技术实现文档；二者是独立于项目记忆的导出物，需求正文面向非技术读者，技术文档服务对应需求的实现交接。意图未定时先由 `cs-goal` 收敛，通用指南、API 参考与长期读者流程材料仍由 `cs-docs` 拥有。技术分支、事实探索与澄清规则由 `skills/cs-req/SKILL.md` 定义，技术成文、生命周期与交接门禁仅由其 `references/technical-doc.md` 定义；按需求实施时的文档维护范围与变更判断由 `cs-req/references/development-sync.md` 唯一定义，`cs-req` 与 `cs-feat` 共用。设计稿与参考包的分维度取材由 `cs-req/references/source-matrix.md` 唯一定义，`cs-req` 与 `cs-feat` 按需共用。
 - `cs-checkpoint` 以双方可见发言为素材，导出独立 Markdown 访谈稿；与发起新访谈的 `grilling` 分开。
@@ -51,7 +51,6 @@ code-paths:
 
 ## 代码锚点
 
-- `skills/cs/SKILL.md`
 - `skills/cs-goal/SKILL.md`
 - `skills/cs-explain/SKILL.md`
 - `skills/cs-learn/SKILL.md`
@@ -67,4 +66,3 @@ code-paths:
 - `skills/cs-code-review/SKILL.md`
 - `skills/cs-feat/SKILL.md`
 - `skills/grilling/SKILL.md`
-- `skills/grill-with-docs/SKILL.md`
